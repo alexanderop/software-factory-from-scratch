@@ -8,3 +8,62 @@ workerDefaults:
   harness:
     type: claude-code
     model: sonnet
+
+blueprint:
+  worker: foreman
+  start: { to: triage }
+  stages:
+    triage:
+      worker: triage
+      prompt: { file: stages/triage.md }
+      outputs: Whether this request fits the Little list action slot.
+      to: plan
+    plan:
+      worker: planner
+      prompt: { file: stages/plan.md }
+      outputs: Observable acceptance criteria and an implementation plan.
+      gates:
+        storage:
+          when: The request explicitly asks to change the storage format.
+          prompt: Approve the storage format change? Type approve or stop.
+          outputs: An explicit approve or stop.
+      to:
+        - stage: end
+          when: The owner said stop or the request is outside the action slot.
+        - stage: build
+          when: The request fits and no gate refused it.
+    build:
+      worker: builder
+      inputs: Plan, current source and any failures from the previous attempt.
+      prompt: { file: stages/build.md }
+      outputs: Complete replacement for src/actions.ts.
+      to: checks
+    checks:
+      worker: foreman
+      prompt: Run the project checks and report the exit status.
+      to:
+        - stage: build
+          when: Checks failed.
+        - stage: review
+          when: Checks passed.
+    review:
+      worker: reviewer
+      prompt: { file: stages/review.md }
+      to:
+        - stage: build
+          when: The reviewer found a defect.
+        - stage: verify
+          when: The reviewer accepted the implementation.
+    verify:
+      worker: qa
+      prompt: { file: stages/verify.md }
+      outputs: A decision with evidence for each acceptance criterion.
+      to:
+        - stage: build
+          when: Any browser check failed or QA reported a defect.
+        - stage: handoff
+          when: QA confirmed every criterion and the browser checks passed.
+    handoff:
+      worker: foreman
+      prompt: Summarize the patch and evidence for the person reviewing the pull request.
+      to: end
