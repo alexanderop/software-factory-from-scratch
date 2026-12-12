@@ -1,6 +1,7 @@
 schemaVersion: "0.1"
 name: little-list
 codeForges: [github]
+secrets: [ERROR_TRACKER_TOKEN]
 repositories:
   - owner: alexanderop
     name: software-factory-from-scratch

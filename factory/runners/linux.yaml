@@ -1,0 +1,8 @@
+description: Linux environment for the Actions job
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: node:24-bookworm
+setupCommands:
+  - pnpm exec agent-browser install --with-deps
