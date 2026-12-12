@@ -1,0 +1,124 @@
+name: Little list factory
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Workers for the example issue
+        type: choice
+        options: [fixture, claude-code, codex]
+        default: fixture
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions: {}
+concurrency:
+  group: factory-${{ github.event.issue.number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  factory:
+    if: >-
+      (github.event_name == 'schedule' && vars.WEEKLY_QA == 'true') ||
+      (github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      ((github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch) ||
+      (github.event_name == 'issues' && github.event.label.name == 'factory:go' &&
+      github.event.issue.user.login == github.repository_owner)))
+    runs-on: ubuntu-24.04
+    container: node:24-bookworm
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      MODE: ${{ inputs.mode || vars.FACTORY_MODE || 'fixture' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare the Linux runner
+        run: |
+          npm install -g pnpm@10.23.0
+          pnpm install --frozen-lockfile
+          pnpm factory validate
+          pnpm factory setup-linux
+          case "$MODE" in
+            claude-code) npm install -g @anthropic-ai/claude-code@2.1.346 ;;
+            codex) npm install -g @openai/codex@0.177.1 ;;
+            fixture) ;;
+            *) exit 1 ;;
+          esac
+      - name: Execute the blueprint
+        env:
+          ANTHROPIC_API_KEY: ${{ env.MODE == 'claude-code' && secrets.ANTHROPIC_API_KEY || '' }}
+          CODEX_API_KEY: ${{ env.MODE == 'codex' && secrets.CODEX_API_KEY || '' }}
+        run: |
+          set -- --export evidence
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            set -- "$@" --event "$GITHUB_EVENT_PATH"
+          fi
+          if [ "$MODE" = fixture ]; then
+            set -- "$@" --fake --rework
+          else
+            set -- "$@" --agent "$MODE"
+          fi
+          pnpm factory "$@"
+      - name: Collect evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: factory-evidence
+          path: |
+            evidence/actions.ts
+            evidence/changes.patch
+            evidence/qa-*/report.md
+            evidence/qa-*/proof.webm
+            evidence/qa-*/*.png
+            evidence/report.md
+            evidence/before.png
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: factory
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: factory-evidence
+          path: evidence
+      - name: Publish only the verified action
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          MODE: ${{ vars.FACTORY_MODE || 'fixture' }}
+        run: |
+          set -euo pipefail
+          test -f evidence/actions.ts && test ! -L evidence/actions.ts
+          test "$(wc -c < evidence/actions.ts)" -le 48000
+          report=$(find evidence -path '*/qa-*/report.md' | sort | tail -1)
+          test "$(grep -c '^- PASS ' "$report")" -eq 7
+          branch="factory/issue-$ISSUE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$branch"
+          cp evidence/actions.ts src/actions.ts
+          git add -- src/actions.ts
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Add Clear completed to Little list"
+          git push origin "$branch"
+          {
+            echo "Resolves #$ISSUE"
+            echo
+            echo "Worker mode: $MODE. The build, tests and browser checks ran against this change."
+            echo
+            echo "Keep active items, remove completed items and hide the button after clearing."
+            echo
+            cat "$report"
+            echo
+            echo "[Run and downloadable browser recordings]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --draft --head "$branch" --title "Add Clear completed to Little list" --body-file "$RUNNER_TEMP/body.md"
