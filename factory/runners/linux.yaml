@@ -5,4 +5,5 @@ platform:
   linux:
     dockerImage: node:24-bookworm
 setupCommands:
-  - pnpm exec agent-browser install --with-deps
+  - apt-get update -qq
+  - apt-get install -y --no-install-recommends chromium fonts-liberation

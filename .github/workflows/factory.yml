@@ -32,6 +32,7 @@ jobs:
       contents: read
     env:
       MODE: ${{ inputs.mode || vars.FACTORY_MODE || 'fixture' }}
+      AGENT_BROWSER_EXECUTABLE_PATH: /usr/bin/chromium
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
