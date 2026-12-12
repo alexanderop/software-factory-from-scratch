@@ -62,6 +62,9 @@ export async function run(factory: Factory, opts: Options) {
   const cleanEnv = {
     PATH: process.env.PATH,
     HOME: work,
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "safe.directory",
+    GIT_CONFIG_VALUE_0: process.cwd(),
     TMPDIR: work,
     CI: "true",
   };
@@ -193,14 +196,30 @@ export async function run(factory: Factory, opts: Options) {
             }
             case "verify": {
               if (!reviewed) throw Error("Review is incomplete");
+              const command = opts.fake
+                ? "VERIFY_APP"
+                : question(
+                    session,
+                    "To request a fresh QA browser journey reply only with VERIFY_APP. This is a text protocol. Wait for the runtime to supply the result.",
+                  );
+              if (command.trim() !== "VERIFY_APP")
+                throw Error("QA did not request the browser");
+              session.history.push("QA requested VERIFY_APP");
               const observed = await journey(
                 tree,
                 join(out, "qa-" + attempt),
                 "qa",
               );
               console.log(observed);
+              session.history.push(
+                "VERIFY_APP result from your fresh agent-browser session:\n" +
+                  observed,
+              );
               const good = !observed.includes("FAIL");
-              const decision = respond(good ? "PASS" : "REWORK", observed);
+              const decision = respond(
+                good ? "PASS" : "REWORK",
+                "Your tool call completed. Assess the returned evidence.",
+              );
               save("verdict-" + attempt + ".md", decision);
               verified = verdict(decision) && good;
               return (
