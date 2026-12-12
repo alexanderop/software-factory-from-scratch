@@ -38,7 +38,8 @@ export function actions(items: Todo[]): Action[] {
 }
 `;
 }
-function verdict(text: string) {
+export function verdict(raw: string) {
+  const text = raw.trim().replace(/^\*\*(PASS|REWORK)\*\*/, "$1");
   if (!/^(PASS|REWORK)\b/.test(text)) throw Error("Expected PASS or REWORK");
   return text.startsWith("PASS");
 }
@@ -153,6 +154,7 @@ export async function run(factory: Factory, opts: Options) {
               return plan;
             }
             case "build": {
+              if (refused) throw Error("Owner stopped the run");
               if (++attempt > 3) throw Error("Rework limit reached");
               passed = reviewed = verified = false;
               const code =
@@ -185,8 +187,8 @@ export async function run(factory: Factory, opts: Options) {
                 "PASS Fixture review accepts this version so QA can exercise it.",
                 context(),
               );
-              reviewed = verdict(review);
               save("review-" + attempt + ".md", review);
+              reviewed = verdict(review);
               return review;
             }
             case "verify": {
@@ -199,6 +201,7 @@ export async function run(factory: Factory, opts: Options) {
               console.log(observed);
               const good = !observed.includes("FAIL");
               const decision = respond(good ? "PASS" : "REWORK", observed);
+              save("verdict-" + attempt + ".md", decision);
               verified = verdict(decision) && good;
               return (
                 (verified ? "PASS" : "REWORK") +
