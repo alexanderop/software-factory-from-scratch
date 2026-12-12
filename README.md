@@ -6,7 +6,7 @@ This is a teaching runtime for [Warp's Open Factory Spec 0.1](https://github.com
 
 ## Try it locally
 
-Use Node 24+, pnpm 10.23, Git and a Chromium-compatible machine (macOS or Linux). Run from the repository root.
+Use Node 24+, pnpm 10.23, Git, FFmpeg and a Chromium-compatible machine (macOS or Linux). Run from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile

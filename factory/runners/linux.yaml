@@ -6,4 +6,4 @@ platform:
     dockerImage: node:24-bookworm
 setupCommands:
   - apt-get update -qq
-  - apt-get install -y --no-install-recommends chromium fonts-liberation
+  - apt-get install -y --no-install-recommends chromium fonts-liberation ffmpeg
