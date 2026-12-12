@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 import { preview } from "vite";
 
 export async function journey(
@@ -49,10 +50,12 @@ export async function journey(
     for (const item of [milk, plant, invoice]) {
       await ab("find", "role", "textbox", "fill", item, "--name", "New todo");
       await click("button", "Add");
+      if (recording) await pause(450);
     }
     if (mode !== "baseline")
       check("Hidden while all active", !(await text()).includes(label));
     await click("checkbox", milk);
+    if (recording) await pause(450);
     await click("checkbox", invoice);
     const before = await text();
     check(
@@ -63,6 +66,7 @@ export async function journey(
     if (mode !== "baseline") {
       check("Visible with completed todos", before.includes(label));
       if (mode === "qa" && before.includes(label)) {
+        await pause(1100);
         await click("button", label);
         const onlyPlant = (s: string) =>
           s.includes(plant) &&
@@ -73,6 +77,7 @@ export async function journey(
         check("Only Water basil remains", onlyPlant(after));
         check("Button disappears after clearing", !after.includes(label));
         await ab("screenshot", join(out, "after.png"));
+        await pause(1050);
         await ab("reload");
         const reload = await text();
         check(
@@ -80,6 +85,7 @@ export async function journey(
           onlyPlant(reload) && !reload.includes(label),
         );
         await ab("screenshot", join(out, "reload.png"));
+        await pause(950);
       }
     }
     writeFileSync(
