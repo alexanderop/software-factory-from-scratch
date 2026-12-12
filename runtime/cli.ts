@@ -18,3 +18,9 @@ if (process.argv[2] === "probe") {
     ),
   );
 }
+import { journey } from "../factory/skills/verify-app/scripts/journey.ts";
+import { resolve } from "node:path";
+if (process.argv[2] === "baseline")
+  console.log(
+    await journey(process.cwd(), resolve(".runs/baseline"), "baseline"),
+  );

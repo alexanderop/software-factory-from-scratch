@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "runtime", "tests", "vite.config.ts"]
+  "include": ["src", "runtime", "tests", "factory/skills", "vite.config.ts"]
 }
