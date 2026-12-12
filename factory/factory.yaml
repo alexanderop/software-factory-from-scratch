@@ -1,0 +1,10 @@
+schemaVersion: "0.1"
+name: little-list
+codeForges: [github]
+repositories:
+  - owner: alexanderop
+    name: software-factory-from-scratch
+workerDefaults:
+  harness:
+    type: claude-code
+    model: sonnet
