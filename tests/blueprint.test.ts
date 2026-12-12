@@ -43,3 +43,35 @@ it("waits for a gate answer before choosing the first matching route", async () 
   );
   expect(history).toEqual(["triage: triage", "plan: plan", "Owner: stop"]);
 });
+it("returns the child result before continuing an outer scope", async () => {
+  const history: string[] = [];
+  const graph = {
+    worker: "foreman",
+    start: { to: "editing" },
+    stages: {
+      editing: {
+        worker: "editor",
+        start: { to: "draft" },
+        stages: {
+          draft: { worker: "editor", prompt: "Draft", to: "proofread" },
+          proofread: { worker: "reviewer", prompt: "Check", to: "end" },
+        },
+        to: "finish",
+      },
+      finish: { worker: "foreman", prompt: "Summarize", to: "end" },
+    },
+  };
+  await execute(
+    graph,
+    {
+      async perform(_, name) {
+        return name;
+      },
+      choose: () => 0,
+      answer: async () => "",
+    },
+    undefined,
+    history,
+  );
+  expect(history).toEqual(["editing: proofread: proofread", "finish: finish"]);
+});

@@ -4,6 +4,8 @@ Give Little list a **Clear completed** button. Follow one issue from a Markdown 
 
 This is a teaching runtime for [Warp's Open Factory Spec 0.1](https://github.com/warpdotdev/open-factory-spec/tree/a2e08ab586c0c962b19a74cec89781c8bd6f88fa). It implements the workflow in [factory/](factory/), with a single editable TypeScript file and one concrete acceptance journey. It is not a general-purpose sandbox or a complete implementation of every optional Warp service.
 
+See [the original issue](https://github.com/alexanderop/software-factory-from-scratch/issues/1), [the run](https://github.com/alexanderop/software-factory-from-scratch/actions/runs/49005848583) and [the draft PR](https://github.com/alexanderop/software-factory-from-scratch/pull/2). Fixture workers supplied both candidates. QA ran Chromium twice.
+
 ## Try it locally
 
 Use Node 24+, pnpm 10.23, Git, FFmpeg and a Chromium-compatible machine (macOS or Linux). Run from the repository root.
@@ -36,7 +38,7 @@ pnpm factory --file examples/clear-completed.md
 pnpm factory --agent codex --file examples/clear-completed.md
 ```
 
-Use `pnpm factory probe` or `pnpm factory probe --agent codex` to test the login first. The harness returns source text. Only the host writes src/actions.ts. The browser journey is tailored to [this request](examples/clear-completed.md). When adapting it, change the issue, allowed target, example workers, journey, fixture, PR text and publication checks together.
+Use `pnpm factory probe` or `pnpm factory probe --agent codex` to test the login first. The harness returns source text. Only the host writes src/actions.ts. The browser journey is tailored to [this request](examples/clear-completed.md). When adapting it, change the issue, GitHub request guard in runtime/cli.ts, allowed target, example workers, journey, fixture, PR text and publication checks together.
 
 ## Follow the checkpoints
 

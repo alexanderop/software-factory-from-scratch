@@ -15,7 +15,7 @@ type Settings = {
   secrets?: string[];
   mcpServers?: Record<string, unknown>;
   networkPolicy?: unknown;
-  requiredRepos?: { owner: string; name: string }[];
+  requiredRepos?: { owner: string; name: string; codeForge?: string }[];
 };
 export type Worker = Settings & {
   workerRole?: string;
@@ -95,6 +95,7 @@ function checked<T>(kind: string, yaml: string, file: string): T {
 }
 
 export function read(root: string, file: string) {
+  if (file.startsWith("/")) throw Error("Expected a relative path");
   const path = resolve(root, file);
   if (
     !path.startsWith(resolve(root) + sep) ||
@@ -132,7 +133,7 @@ function resources<T>(
     if (!match || match.index !== 0) throw Error("Missing frontmatter " + file);
     result[key] = {
       ...checked<T>(kind, match[1].trim() || "{}", file),
-      body: match[2].trim(),
+      body: match[2],
     };
   }
   return result;
@@ -145,6 +146,11 @@ export function load(root = "factory") {
     read(root, "factory.yaml"),
     "factory.yaml",
   );
+  const forges = manifest.codeForges ?? [];
+  if (forges.length > 1 && manifest.repositories.some((r) => !r.codeForge))
+    throw Error("Multiple forges require codeForge on each repository");
+  for (const repo of manifest.repositories)
+    if (!repo.codeForge && forges.length === 1) repo.codeForge = forges[0];
   const workers = resources<Worker>(root, "workers", "worker", true);
   const automations = resources<Automation>(
     root,
@@ -154,6 +160,15 @@ export function load(root = "factory") {
   );
   const runners = resources<Runner>(root, "runners", "runner");
   const hooks = resources<Webhook>(root, "webhooks", "webhook");
+  for (const hook of Object.values(hooks)) {
+    if (
+      hook.deliveryIdHeader &&
+      /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key)$/i.test(
+        hook.deliveryIdHeader,
+      )
+    )
+      throw Error("Invalid delivery ID header");
+  }
   const leaders = Object.keys(workers).filter(
     (key) => workers[key].workerRole === "foreman",
   );
@@ -207,13 +222,17 @@ export function load(root = "factory") {
   ]) {
     if (def.runner && !runners[def.runner])
       throw Error("Unknown runner " + def.runner);
-    for (const repo of def.requiredRepos ?? [])
+    for (const repo of def.requiredRepos ?? []) {
+      const matches = manifest.repositories.filter(
+        (r) => r.owner === repo.owner && r.name === repo.name,
+      );
+      if (!repo.codeForge && new Set(matches.map((r) => r.codeForge)).size > 1)
+        throw Error("Ambiguous required repository");
       if (
-        !manifest.repositories.some(
-          (r) => r.owner === repo.owner && r.name === repo.name,
-        )
+        !matches.some((r) => !repo.codeForge || repo.codeForge === r.codeForge)
       )
         throw Error("Unknown repository");
+    }
   }
   for (const a of Object.values(automations)) {
     if ((a.stage && !stages.has(a.stage)) || (a.worker && !workers[a.worker]))
@@ -233,3 +252,29 @@ export function load(root = "factory") {
   };
 }
 export type Factory = ReturnType<typeof load>;
+
+// A valid Warp definition can require infrastructure this example cannot provide.
+export function checkHost(factory: Factory) {
+  const { manifest, workers, automations } = factory;
+  if (manifest.repositories.length !== 1)
+    throw Error("This host needs exactly one local repository");
+  for (const layer of [
+    manifest,
+    manifest.workerDefaults,
+    ...Object.values(workers),
+    ...Object.values(automations),
+  ]) {
+    if (layer.networkPolicy != null)
+      throw Error("This host cannot enforce networkPolicy");
+    if ("mcpServers" in layer && layer.mcpServers != null)
+      throw Error("No MCP server integration on this host");
+    if ("cloudProviders" in layer && layer.cloudProviders != null)
+      throw Error("No cloud identities on this host");
+    if ("runner" in layer && layer.runner)
+      throw Error(
+        "This host provisions the whole job. Per-worker runners are unsupported",
+      );
+    if (layer !== manifest && layer.secrets?.length)
+      throw Error("This host does not inject arbitrary worker secrets");
+  }
+}

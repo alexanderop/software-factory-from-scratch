@@ -9,7 +9,7 @@ import {
   rmSync,
   mkdirSync,
 } from "node:fs";
-import { load } from "../runtime/config.ts";
+import { load, checkHost } from "../runtime/config.ts";
 import { skills } from "../runtime/skills.ts";
 import { settings } from "../runtime/agent.ts";
 import { verdict } from "../runtime/run.ts";
@@ -72,4 +72,18 @@ it("blocks ambiguous review replies", () => {
   expect(verdict("**PASS**\nChecked.")).toBe(true);
   expect(verdict("REWORK\nFix it")).toBe(false);
   expect(() => verdict("Cannot PASS this")).toThrow();
+});
+it("requires a forge on every repository in a multi-forge tree", () => {
+  const root = copy();
+  const path = join(root, "factory.yaml");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace("[github]", "[github, gitlab]"),
+  );
+  expect(() => load(root)).toThrow(/codeForge/);
+});
+it("refuses to start if a declared boundary cannot be enforced", () => {
+  const f = load();
+  f.workers.builder.networkPolicy = {};
+  expect(() => checkHost(f)).toThrow(/networkPolicy/);
 });

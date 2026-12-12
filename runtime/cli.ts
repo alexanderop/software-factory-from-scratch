@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { readFileSync, cpSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-import { load, type Automation } from "./config.ts";
+import { load, checkHost, type Automation } from "./config.ts";
 import { ask, settings } from "./agent.ts";
 import { run } from "./run.ts";
 import { github, match, receiver, type Event } from "./events.ts";
@@ -20,6 +20,7 @@ const { values, positionals } = parseArgs({
   },
 });
 const factory = load();
+if (positionals[0] !== "validate" || values.event) checkHost(factory);
 if (values.agent === "codex")
   factory.manifest.workerDefaults.harness = { type: "codex", model: "" };
 else if (values.agent && values.agent !== "claude-code")
@@ -67,6 +68,13 @@ async function start(request: string, automation?: Automation) {
 async function dispatch(event: Event) {
   const automation = match(factory, event);
   if (!automation) throw Error("No matching automation");
+  if (
+    event.provider === "github" &&
+    !/\bclear completed\b/i.test(event.request)
+  )
+    throw Error(
+      "Use the Clear completed example issue or adapt the published journey first",
+    );
   await start(event.request, automation);
 }
 
